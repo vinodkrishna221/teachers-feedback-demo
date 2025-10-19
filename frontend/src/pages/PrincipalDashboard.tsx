@@ -28,7 +28,7 @@ const PrincipalDashboard = () => {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [batchYears, setBatchYears] = useState<BatchYear[]>([]);
   const [hods, setHODs] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  // const [isLoading, setIsLoading] = useState(false); // Removed unused variable
   
   // New state for enhanced functionality
   const [studentsSummary, setStudentsSummary] = useState({ total_students: 0, completed_submissions: 0, participation_rate: 0 });
@@ -166,7 +166,6 @@ const PrincipalDashboard = () => {
 
   const loadManagementData = async () => {
     try {
-      setIsLoading(true);
       
       // Load departments
       const departmentsResponse = await apiService.getDepartments();
@@ -207,14 +206,11 @@ const PrincipalDashboard = () => {
       setDepartments([]);
       setBatchYears([]);
       setHODs([]);
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const loadAnalyticsData = async () => {
     try {
-      setIsLoading(true);
       
       // Load feedback analytics
       const feedbackResponse = await apiService.getFeedbackAnalytics();
@@ -250,8 +246,6 @@ const PrincipalDashboard = () => {
       setFeedbackData([]);
       setBundledFeedback([]);
       setFilteredBundledFeedback([]);
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -275,7 +269,6 @@ const PrincipalDashboard = () => {
   // Load department analytics
   const loadDepartmentAnalytics = async (filters?: { department?: string; batch_year?: string; section?: string }) => {
     try {
-      setIsLoading(true);
       
       // Build filter params
       const filterParams: any = {};
@@ -389,8 +382,6 @@ const PrincipalDashboard = () => {
       }
     } catch (error) {
       console.error('Error loading department analytics:', error);
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -903,12 +894,7 @@ const PrincipalDashboard = () => {
   const excellentRatings = Array.isArray(allFeedbackItems) 
     ? allFeedbackItems.filter(item => item && (item.rating || 0) >= 8).length 
     : 0;
-  const averageRatings = Array.isArray(allFeedbackItems) 
-    ? allFeedbackItems.filter(item => item && (item.rating || 0) >= 6 && (item.rating || 0) < 8).length 
-    : 0;
-  const poorRatings = Array.isArray(allFeedbackItems) 
-    ? allFeedbackItems.filter(item => item && (item.rating || 0) < 6).length 
-    : 0;
+  // Removed unused variables: averageRatings, poorRatings
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 to-accent/5">
@@ -1202,60 +1188,60 @@ const PrincipalDashboard = () => {
 
                     return (
                       <>
-                        <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <div className="w-3 h-3 bg-green-500 rounded-full"></div>
                             <span className="text-success font-medium">Excellent (8-10)</span>
                           </div>
-                          <div className="flex items-center space-x-2">
-                            <div className="w-32 bg-muted rounded-full h-3">
-                              <div 
+                    <div className="flex items-center space-x-2">
+                      <div className="w-32 bg-muted rounded-full h-3">
+                        <div 
                                 className="bg-green-500 h-3 rounded-full transition-all duration-300" 
                                 style={{ width: `${totalRatings > 0 ? (excellentCount / totalRatings) * 100 : 0}%` }}
-                              />
-                            </div>
+                        />
+                      </div>
                             <span className="text-sm font-medium w-12">{excellentCount}</span>
                             <span className="text-xs text-muted-foreground">
                               ({totalRatings > 0 ? ((excellentCount / totalRatings) * 100).toFixed(1) : 0}%)
                             </span>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between">
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
                             <span className="text-warning font-medium">Good (6-7)</span>
                           </div>
-                          <div className="flex items-center space-x-2">
-                            <div className="w-32 bg-muted rounded-full h-3">
-                              <div 
+                    <div className="flex items-center space-x-2">
+                      <div className="w-32 bg-muted rounded-full h-3">
+                        <div 
                                 className="bg-yellow-500 h-3 rounded-full transition-all duration-300" 
                                 style={{ width: `${totalRatings > 0 ? (goodCount / totalRatings) * 100 : 0}%` }}
-                              />
-                            </div>
+                        />
+                      </div>
                             <span className="text-sm font-medium w-12">{goodCount}</span>
                             <span className="text-xs text-muted-foreground">
                               ({totalRatings > 0 ? ((goodCount / totalRatings) * 100).toFixed(1) : 0}%)
                             </span>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between">
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                             <span className="text-destructive font-medium">Needs Improvement (1-5)</span>
                           </div>
-                          <div className="flex items-center space-x-2">
-                            <div className="w-32 bg-muted rounded-full h-3">
-                              <div 
+                    <div className="flex items-center space-x-2">
+                      <div className="w-32 bg-muted rounded-full h-3">
+                        <div 
                                 className="bg-red-500 h-3 rounded-full transition-all duration-300" 
                                 style={{ width: `${totalRatings > 0 ? (needsImprovementCount / totalRatings) * 100 : 0}%` }}
-                              />
-                            </div>
+                        />
+                      </div>
                             <span className="text-sm font-medium w-12">{needsImprovementCount}</span>
                             <span className="text-xs text-muted-foreground">
                               ({totalRatings > 0 ? ((needsImprovementCount / totalRatings) * 100).toFixed(1) : 0}%)
                             </span>
-                          </div>
-                        </div>
+                    </div>
+                  </div>
                       </>
                     );
                   })()}
@@ -1280,30 +1266,30 @@ const PrincipalDashboard = () => {
                       
                       return (
                         <div key={section.section} className="space-y-2">
-                          <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <div className={`w-3 h-3 ${color} rounded-full`}></div>
                               <span className="font-medium">Section {section.section}</span>
-                            </div>
+                      </div>
                             <div className="flex items-center gap-2">
                               <Badge variant={section.averageRating >= 8 ? "default" : section.averageRating >= 6 ? "secondary" : "destructive"}>
                                 {section.averageRating.toFixed(1)}/10
                               </Badge>
-                            </div>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <div className="w-32 bg-muted rounded-full h-3">
-                              <div 
+                    </div>
+                  </div>
+                    <div className="flex items-center space-x-2">
+                      <div className="w-32 bg-muted rounded-full h-3">
+                        <div 
                                 className={`${color} h-3 rounded-full transition-all duration-300`}
                                 style={{ width: `${participationRate}%` }}
-                              />
-                            </div>
+                        />
+                      </div>
                             <span className="text-sm font-medium">{section.completed} responses</span>
                             <span className="text-xs text-muted-foreground">
                               ({participationRate.toFixed(1)}%)
                             </span>
-                          </div>
-                        </div>
+                    </div>
+                  </div>
                       );
                     })
                   ) : (
@@ -1327,7 +1313,7 @@ const PrincipalDashboard = () => {
               <CardContent>
                 {departmentAnalytics.facultyPerformance.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {departmentAnalytics.facultyPerformance.slice(0, 6).map((faculty, index) => (
+                    {departmentAnalytics.facultyPerformance.slice(0, 6).map((faculty) => (
                       <div key={faculty.name} className="p-4 border rounded-lg">
                         <div className="flex items-center justify-between mb-2">
                           <h4 className="font-medium truncate">{faculty.name}</h4>
@@ -1373,7 +1359,7 @@ const PrincipalDashboard = () => {
               <CardContent>
                 {departmentAnalytics.subjectPerformance.length > 0 ? (
                   <div className="space-y-4">
-                    {departmentAnalytics.subjectPerformance.map((subject, index) => (
+                    {departmentAnalytics.subjectPerformance.map((subject) => (
                       <div key={subject.subject} className="flex items-center justify-between p-4 border rounded-lg">
                         <div className="flex-1">
                           <h4 className="font-medium">{subject.subject}</h4>
@@ -1521,7 +1507,7 @@ const PrincipalDashboard = () => {
                     <p className="text-sm text-muted-foreground mt-1">Try adjusting your filters</p>
                   </div>
                 ) : (
-                  <div className="space-y-6">
+                <div className="space-y-6">
                     {(Array.isArray(filteredBundledFeedback) ? filteredBundledFeedback : []).map((bundle) => (
                     <div key={bundle.id} className="border border-border rounded-lg p-6">
                       <div className="flex items-start justify-between mb-4">
@@ -1590,7 +1576,7 @@ const PrincipalDashboard = () => {
                       </div>
                     </div>
                   ))}
-                  </div>
+                </div>
                 )}
               </CardContent>
             </Card>
