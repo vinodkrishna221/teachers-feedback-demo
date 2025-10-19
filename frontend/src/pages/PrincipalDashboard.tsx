@@ -53,9 +53,13 @@ const PrincipalDashboard = () => {
     }>,
     sectionPerformance: [] as Array<{
       section: string;
+      department: string;
+      batchYear: string;
       completed: number;
+      totalStudents: number;
       averageRating: number;
       participationRate: number;
+      departmentAverage: number;
     }>,
     performanceTrends: [] as any[],
     insights: [] as any[]
@@ -350,23 +354,92 @@ const PrincipalDashboard = () => {
         const sectionMap = new Map();
         bundles.forEach((bundle: any) => {
           const section = bundle.studentSection;
-          if (!sectionMap.has(section)) {
-            sectionMap.set(section, { total: 0, completed: 0, ratings: [] });
+          const department = bundle.department || 'Unknown';
+          const batchYear = bundle.batchYear || 'Unknown';
+          const sectionKey = `${section}-${department}-${batchYear}`;
+          
+          if (!sectionMap.has(sectionKey)) {
+            sectionMap.set(sectionKey, { 
+              section, 
+              department, 
+              batchYear, 
+              total: 0, 
+              completed: 0, 
+              ratings: [] 
+            });
           }
-          sectionMap.get(section).completed += 1;
+          sectionMap.get(sectionKey).completed += 1;
           bundle.teacherFeedbacks.forEach((tf: any) => {
-            sectionMap.get(section).ratings.push(tf.overallRating);
+            sectionMap.get(sectionKey).ratings.push(tf.overallRating);
           });
         });
         
-        const sectionPerformance = Array.from(sectionMap.entries()).map(([section, data]: [string, any]) => ({
-          section,
+        // Calculate department average for comparison
+        const departmentRatings = new Map();
+        bundles.forEach((bundle: any) => {
+          const department = bundle.department || 'Unknown';
+          if (!departmentRatings.has(department)) {
+            departmentRatings.set(department, []);
+          }
+          bundle.teacherFeedbacks.forEach((tf: any) => {
+            departmentRatings.get(department).push(tf.overallRating);
+          });
+        });
+        
+        const departmentAverages = new Map();
+        departmentRatings.forEach((ratings, department) => {
+          const avg = ratings.length > 0 
+            ? ratings.reduce((sum: number, rating: number) => sum + rating, 0) / ratings.length 
+            : 0;
+          departmentAverages.set(department, avg);
+        });
+        
+        const sectionPerformance = Array.from(sectionMap.entries()).map(([, data]: [string, any]) => ({
+          section: data.section,
+          department: data.department,
+          batchYear: data.batchYear,
           completed: data.completed,
+          totalStudents: 0, // Will be fetched separately
           averageRating: data.ratings.length > 0 
             ? data.ratings.reduce((sum: number, rating: number) => sum + rating, 0) / data.ratings.length 
             : 0,
-          participationRate: 0 // Will be calculated based on total students per section
+          participationRate: 0, // Will be calculated after fetching total students
+          departmentAverage: departmentAverages.get(data.department) || 0
         }));
+        
+        // Fetch total students for each section to calculate accurate participation rates
+        const sectionPerformanceWithStudents = await Promise.all(
+          sectionPerformance.map(async (section) => {
+            try {
+              const studentCountResponse = await apiService.getStudentsSummary({
+                department: section.department,
+                batch_year: section.batchYear,
+                section: section.section
+              });
+              
+              const totalStudents = studentCountResponse.success && studentCountResponse.data 
+                ? studentCountResponse.data.total_students 
+                : 0;
+              
+              const participationRate = totalStudents > 0 
+                ? (section.completed / totalStudents) * 100 
+                : 0;
+              
+              return {
+                ...section,
+                totalStudents,
+                participationRate: Math.round(participationRate * 100) / 100
+              };
+            } catch (error) {
+              console.error(`Error fetching student count for section ${section.section}:`, error);
+              return {
+                ...section,
+                totalStudents: 0,
+                participationRate: 0
+              };
+            }
+          })
+        );
         
         setDepartmentAnalytics({
           totalStudents,
@@ -375,7 +448,7 @@ const PrincipalDashboard = () => {
           excellenceRate,
           facultyPerformance,
           subjectPerformance,
-          sectionPerformance,
+          sectionPerformance: sectionPerformanceWithStudents,
           performanceTrends: [],
           insights: []
         });
@@ -1263,38 +1336,85 @@ const PrincipalDashboard = () => {
                       const colors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500'];
                       const color = colors[index % colors.length];
                       const participationRate = section.participationRate || 0;
+                      const isAboveAverage = section.averageRating > section.departmentAverage;
+                      const isBelowAverage = section.averageRating < section.departmentAverage;
                       
                       return (
-                        <div key={section.section} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <div className={`w-3 h-3 ${color} rounded-full`}></div>
-                              <span className="font-medium">Section {section.section}</span>
-                      </div>
+                        <div key={`${section.section}-${section.department}-${section.batchYear}`} className="space-y-3 p-4 border rounded-lg bg-card">
+                          {/* Header with section info and rating */}
+                          <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <div className={`w-3 h-3 ${color} rounded-full`}></div>
+                                <span className="font-semibold text-lg">Section {section.section}</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <Badge variant="outline" className="text-xs">
+                                  {section.department}
+                                </Badge>
+                                <Badge variant="outline" className="text-xs">
+                                  {section.batchYear}
+                                </Badge>
+                              </div>
+                            </div>
                             <div className="flex items-center gap-2">
                               <Badge variant={section.averageRating >= 8 ? "default" : section.averageRating >= 6 ? "secondary" : "destructive"}>
                                 {section.averageRating.toFixed(1)}/10
                               </Badge>
-                    </div>
-                  </div>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-32 bg-muted rounded-full h-3">
-                        <div 
-                                className={`${color} h-3 rounded-full transition-all duration-300`}
-                                style={{ width: `${participationRate}%` }}
-                        />
-                      </div>
-                            <span className="text-sm font-medium">{section.completed} responses</span>
-                            <span className="text-xs text-muted-foreground">
-                              ({participationRate.toFixed(1)}%)
-                            </span>
-                    </div>
-                  </div>
+                              {section.departmentAverage > 0 && (
+                                <div className="flex items-center gap-1 text-xs">
+                                  {isAboveAverage ? (
+                                    <span className="text-green-600 flex items-center gap-1">
+                                      <span>↗</span> Above dept avg
+                                    </span>
+                                  ) : isBelowAverage ? (
+                                    <span className="text-red-600 flex items-center gap-1">
+                                      <span>↘</span> Below dept avg
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground">≈ Dept avg</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          
+                          {/* Participation metrics */}
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">Participation</span>
+                              <span className="font-medium">
+                                {section.completed}/{section.totalStudents} students
+                              </span>
+                            </div>
+                            <div className="flex items-center space-x-3">
+                              <div className="flex-1 bg-muted rounded-full h-3">
+                                <div 
+                                  className={`${color} h-3 rounded-full transition-all duration-300`}
+                                  style={{ width: `${Math.min(participationRate, 100)}%` }}
+                                />
+                              </div>
+                              <span className="text-sm font-medium min-w-[3rem]">
+                                {participationRate.toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+                        </div>
                       );
                     })
                   ) : (
-                    <div className="text-center py-4 text-muted-foreground">
-                      No section data available
+                    <div className="text-center py-8">
+                      <div className="flex flex-col items-center gap-3">
+                        <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                          <Users className="h-6 w-6 text-muted-foreground" />
+                        </div>
+                        <div className="space-y-1">
+                          <h3 className="font-medium">No section data available</h3>
+                          <p className="text-sm text-muted-foreground">
+                            Please select a department and/or batch year to view section performance
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </CardContent>
