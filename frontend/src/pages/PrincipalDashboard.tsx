@@ -36,16 +36,16 @@ const PrincipalDashboard = () => {
   
   // Filter states for each tab
   const [overviewFilters, setOverviewFilters] = useState({
-    department: '',
-    batch_year: '',
-    section: ''
+    department: 'all',
+    batch_year: 'all',
+    section: 'all'
   });
   
   const [studentFilters, setStudentFilters] = useState({
-    department: '',
-    batch_year: '',
-    section: '',
-    rating: '',
+    department: 'all',
+    batch_year: 'all',
+    section: 'all',
+    rating: 'all',
     date_from: '',
     date_to: ''
   });
@@ -99,16 +99,16 @@ const PrincipalDashboard = () => {
   useEffect(() => {
     let filtered = [...bundledFeedback];
 
-    if (studentFilters.department) {
+    if (studentFilters.department && studentFilters.department !== 'all') {
       filtered = filtered.filter(bundle => bundle.department === studentFilters.department);
     }
-    if (studentFilters.batch_year) {
+    if (studentFilters.batch_year && studentFilters.batch_year !== 'all') {
       filtered = filtered.filter(bundle => bundle.batchYear === studentFilters.batch_year);
     }
-    if (studentFilters.section) {
+    if (studentFilters.section && studentFilters.section !== 'all') {
       filtered = filtered.filter(bundle => bundle.studentSection === studentFilters.section);
     }
-    if (studentFilters.rating) {
+    if (studentFilters.rating && studentFilters.rating !== 'all') {
       filtered = filtered.filter(bundle => {
         const avgRating = (bundle.teacherFeedbacks || []).reduce((sum, tf) => sum + tf.overallRating, 0) / (bundle.teacherFeedbacks || []).length;
         switch (studentFilters.rating) {
@@ -229,7 +229,6 @@ const PrincipalDashboard = () => {
       const response = await apiService.getStudentsSummary(filters);
       if (response.success && response.data) {
         setStudentsSummary(response.data);
-        setTotalStudentsCount(response.data.total_students);
       }
     } catch (error) {
       console.error('Error loading students summary:', error);
@@ -829,7 +828,7 @@ const PrincipalDashboard = () => {
                         <SelectValue placeholder="All Departments" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Departments</SelectItem>
+                        <SelectItem value="all">All Departments</SelectItem>
                         {departments.map((dept) => (
                           <SelectItem key={dept.id} value={dept.code}>
                             {dept.name} ({dept.code})
@@ -845,7 +844,7 @@ const PrincipalDashboard = () => {
                         <SelectValue placeholder="All Batch Years" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Batch Years</SelectItem>
+                        <SelectItem value="all">All Batch Years</SelectItem>
                         {batchYears.map((batch) => (
                           <SelectItem key={batch.id} value={batch.year_range}>
                             {batch.year_range}
@@ -861,7 +860,7 @@ const PrincipalDashboard = () => {
                         <SelectValue placeholder="All Sections" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Sections</SelectItem>
+                        <SelectItem value="all">All Sections</SelectItem>
                         {availableSections.map((section) => (
                           <SelectItem key={section} value={section}>Section {section}</SelectItem>
                         ))}
@@ -871,7 +870,7 @@ const PrincipalDashboard = () => {
                   <div className="flex items-end">
                     <Button 
                       variant="outline" 
-                      onClick={() => setOverviewFilters({ department: '', batch_year: '', section: '' })}
+                      onClick={() => setOverviewFilters({ department: 'all', batch_year: 'all', section: 'all' })}
                       className="w-full"
                     >
                       Clear Filters
@@ -978,7 +977,7 @@ const PrincipalDashboard = () => {
                         <SelectValue placeholder="All Departments" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Departments</SelectItem>
+                        <SelectItem value="all">All Departments</SelectItem>
                         {departments.map((dept) => (
                           <SelectItem key={dept.id} value={dept.code}>
                             {dept.name} ({dept.code})
@@ -994,7 +993,7 @@ const PrincipalDashboard = () => {
                         <SelectValue placeholder="All Batch Years" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Batch Years</SelectItem>
+                        <SelectItem value="all">All Batch Years</SelectItem>
                         {batchYears.map((batch) => (
                           <SelectItem key={batch.id} value={batch.year_range}>
                             {batch.year_range}
@@ -1010,7 +1009,7 @@ const PrincipalDashboard = () => {
                         <SelectValue placeholder="All Sections" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Sections</SelectItem>
+                        <SelectItem value="all">All Sections</SelectItem>
                         {availableSections.map((section) => (
                           <SelectItem key={section} value={section}>Section {section}</SelectItem>
                         ))}
@@ -1024,7 +1023,7 @@ const PrincipalDashboard = () => {
                         <SelectValue placeholder="All Ratings" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Ratings</SelectItem>
+                        <SelectItem value="all">All Ratings</SelectItem>
                         <SelectItem value="excellent">Excellent (≥8)</SelectItem>
                         <SelectItem value="good">Good (6-7)</SelectItem>
                         <SelectItem value="needs-improvement">Needs Improvement (&lt;6)</SelectItem>
@@ -1043,7 +1042,7 @@ const PrincipalDashboard = () => {
                   <div className="flex items-end">
                     <Button 
                       variant="outline" 
-                      onClick={() => setStudentFilters({ department: '', batch_year: '', section: '', rating: '', date_from: '', date_to: '' })}
+                      onClick={() => setStudentFilters({ department: 'all', batch_year: 'all', section: 'all', rating: 'all', date_from: '', date_to: '' })}
                       className="w-full"
                     >
                       Clear Filters
