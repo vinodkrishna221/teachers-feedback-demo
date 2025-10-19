@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LogOut, Eye, TrendingUp, Star, BookOpen, Package, EyeOff } from "lucide-react";
+import { LogOut, Eye, TrendingUp, Star, BookOpen, Package, EyeOff, Users, Filter, Award } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { BundledFeedback, LegacyFeedbackData, FEEDBACK_QUESTIONS, Department, BatchYear, HODCreate } from "@/types/feedback";
@@ -33,6 +33,37 @@ const PrincipalDashboard = () => {
   // New state for enhanced functionality
   const [studentsSummary, setStudentsSummary] = useState({ total_students: 0, completed_submissions: 0, participation_rate: 0 });
   const [availableSections, setAvailableSections] = useState<string[]>([]);
+  
+  // Enhanced analytics state
+  const [departmentAnalytics, setDepartmentAnalytics] = useState({
+    totalStudents: 0,
+    participationRate: 0,
+    averageRating: 0,
+    excellenceRate: 0,
+    facultyPerformance: [] as Array<{
+      name: string;
+      averageRating: number;
+      totalRatings: number;
+      subjects: string[];
+    }>,
+    subjectPerformance: [] as Array<{
+      subject: string;
+      averageRating: number;
+      totalRatings: number;
+    }>,
+    sectionPerformance: [] as Array<{
+      section: string;
+      completed: number;
+      averageRating: number;
+      participationRate: number;
+    }>,
+    performanceTrends: [] as any[],
+    insights: [] as any[]
+  });
+  
+  // Filtered data state
+  const [filteredBatchYears, setFilteredBatchYears] = useState<BatchYear[]>([]);
+  const [filteredSections, setFilteredSections] = useState<string[]>([]);
   
   // Filter states for each tab
   const [overviewFilters, setOverviewFilters] = useState({
@@ -240,6 +271,175 @@ const PrincipalDashboard = () => {
   useEffect(() => {
     setAvailableSections(['A', 'B', 'C', 'D']);
   }, []);
+
+  // Load department analytics
+  const loadDepartmentAnalytics = async (filters?: { department?: string; batch_year?: string; section?: string }) => {
+    try {
+      setIsLoading(true);
+      
+      // Build filter params
+      const filterParams: any = {};
+      if (filters?.department && filters.department !== 'all') {
+        filterParams.department = filters.department;
+      }
+      if (filters?.batch_year && filters.batch_year !== 'all') {
+        filterParams.batch_year = filters.batch_year;
+      }
+      if (filters?.section && filters.section !== 'all') {
+        filterParams.section = filters.section;
+      }
+
+      // Load students summary for the selected filters
+      const summaryResponse = await apiService.getStudentsSummary(filterParams);
+      if (summaryResponse.success && summaryResponse.data) {
+        setStudentsSummary(summaryResponse.data);
+      }
+
+      // Load feedback bundles for analytics
+      const bundlesResponse = await apiService.getFeedbackBundles(filterParams.department);
+      if (bundlesResponse.success && bundlesResponse.data?.bundles) {
+        const bundles = bundlesResponse.data.bundles;
+        
+        // Calculate analytics from bundles
+        const totalStudents = summaryResponse.data?.total_students || 0;
+        const completedSubmissions = bundles.length;
+        const participationRate = totalStudents > 0 ? (completedSubmissions / totalStudents) * 100 : 0;
+        
+        // Calculate average rating
+        const allRatings = bundles.flatMap((bundle: any) => 
+          bundle.teacherFeedbacks.map((tf: any) => tf.overallRating)
+        );
+        const averageRating = allRatings.length > 0 
+          ? allRatings.reduce((sum: number, rating: number) => sum + rating, 0) / allRatings.length 
+          : 0;
+        
+        // Calculate excellence rate
+        const excellentRatings = allRatings.filter((rating: number) => rating >= 8).length;
+        const excellenceRate = allRatings.length > 0 ? (excellentRatings / allRatings.length) * 100 : 0;
+        
+        // Faculty performance analysis
+        const facultyMap = new Map();
+        bundles.forEach((bundle: any) => {
+          bundle.teacherFeedbacks.forEach((tf: any) => {
+            if (!facultyMap.has(tf.teacherName)) {
+              facultyMap.set(tf.teacherName, { ratings: [], subjects: new Set() });
+            }
+            facultyMap.get(tf.teacherName).ratings.push(tf.overallRating);
+            facultyMap.get(tf.teacherName).subjects.add(tf.subject);
+          });
+        });
+        
+        const facultyPerformance = Array.from(facultyMap.entries()).map(([name, data]: [string, any]) => ({
+          name: String(name),
+          averageRating: data.ratings.reduce((sum: number, rating: number) => sum + rating, 0) / data.ratings.length,
+          totalRatings: Number(data.ratings.length),
+          subjects: Array.from(data.subjects) as string[]
+        })).sort((a, b) => b.averageRating - a.averageRating);
+        
+        // Subject performance analysis
+        const subjectMap = new Map();
+        bundles.forEach((bundle: any) => {
+          bundle.teacherFeedbacks.forEach((tf: any) => {
+            if (!subjectMap.has(tf.subject)) {
+              subjectMap.set(tf.subject, []);
+            }
+            subjectMap.get(tf.subject).push(tf.overallRating);
+          });
+        });
+        
+        const subjectPerformance = Array.from(subjectMap.entries()).map(([subject, ratings]: [string, any]) => ({
+          subject,
+          averageRating: ratings.reduce((sum: number, rating: number) => sum + rating, 0) / ratings.length,
+          totalRatings: ratings.length
+        })).sort((a, b) => b.averageRating - a.averageRating);
+        
+        // Section performance analysis
+        const sectionMap = new Map();
+        bundles.forEach((bundle: any) => {
+          const section = bundle.studentSection;
+          if (!sectionMap.has(section)) {
+            sectionMap.set(section, { total: 0, completed: 0, ratings: [] });
+          }
+          sectionMap.get(section).completed += 1;
+          bundle.teacherFeedbacks.forEach((tf: any) => {
+            sectionMap.get(section).ratings.push(tf.overallRating);
+          });
+        });
+        
+        const sectionPerformance = Array.from(sectionMap.entries()).map(([section, data]: [string, any]) => ({
+          section,
+          completed: data.completed,
+          averageRating: data.ratings.length > 0 
+            ? data.ratings.reduce((sum: number, rating: number) => sum + rating, 0) / data.ratings.length 
+            : 0,
+          participationRate: 0 // Will be calculated based on total students per section
+        }));
+        
+        setDepartmentAnalytics({
+          totalStudents,
+          participationRate,
+          averageRating,
+          excellenceRate,
+          facultyPerformance,
+          subjectPerformance,
+          sectionPerformance,
+          performanceTrends: [],
+          insights: []
+        });
+      }
+    } catch (error) {
+      console.error('Error loading department analytics:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Cascading filter logic
+  useEffect(() => {
+    // Filter batch years based on selected department
+    if (overviewFilters.department !== 'all') {
+      const filtered = batchYears.filter(batch => 
+        batch.department === overviewFilters.department
+      );
+      setFilteredBatchYears(filtered);
+      
+      // Reset batch year if current selection is not available
+      if (overviewFilters.batch_year !== 'all' && 
+          !filtered.find(batch => batch.year_range === overviewFilters.batch_year)) {
+        setOverviewFilters(prev => ({ ...prev, batch_year: 'all' }));
+      }
+    } else {
+      setFilteredBatchYears(batchYears);
+    }
+  }, [overviewFilters.department, batchYears]);
+
+  useEffect(() => {
+    // Filter sections based on selected batch year
+    if (overviewFilters.batch_year !== 'all') {
+      const selectedBatch = filteredBatchYears.find(batch => 
+        batch.year_range === overviewFilters.batch_year
+      );
+      if (selectedBatch && selectedBatch.sections) {
+        setFilteredSections(selectedBatch.sections);
+      } else {
+        setFilteredSections(['A', 'B', 'C', 'D']);
+      }
+      
+      // Reset section if current selection is not available
+      if (overviewFilters.section !== 'all' && 
+          selectedBatch?.sections && 
+          !selectedBatch.sections.includes(overviewFilters.section as 'A' | 'B' | 'C' | 'D')) {
+        setOverviewFilters(prev => ({ ...prev, section: 'all' }));
+      }
+    } else {
+      setFilteredSections(['A', 'B', 'C', 'D']);
+    }
+  }, [overviewFilters.batch_year, filteredBatchYears]);
+
+  // Load analytics when filters change
+  useEffect(() => {
+    loadDepartmentAnalytics(overviewFilters);
+  }, [overviewFilters]);
 
   const handleLogout = () => {
     logout();
@@ -813,17 +1013,30 @@ const PrincipalDashboard = () => {
           </TabsList>
 
           <TabsContent value="overview">
-            {/* Filter Section */}
+            {/* Enhanced Filter Section */}
             <Card className="mb-6">
               <CardHeader>
-                <CardTitle>Department Overview Filters</CardTitle>
-                <CardDescription>Filter data by department, batch year, and section</CardDescription>
+                <CardTitle className="flex items-center gap-2">
+                  <Filter className="h-5 w-5" />
+                  Department Overview Filters
+                </CardTitle>
+                <CardDescription>Filter data by department, batch year, and section with cascading selection</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
                     <Label htmlFor="overview-department">Department</Label>
-                    <Select value={overviewFilters.department} onValueChange={(value) => setOverviewFilters(prev => ({ ...prev, department: value }))}>
+                    <Select 
+                      value={overviewFilters.department} 
+                      onValueChange={(value) => {
+                        setOverviewFilters(prev => ({ 
+                          ...prev, 
+                          department: value,
+                          batch_year: 'all', // Reset batch year when department changes
+                          section: 'all'     // Reset section when department changes
+                        }));
+                      }}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="All Departments" />
                       </SelectTrigger>
@@ -839,13 +1052,22 @@ const PrincipalDashboard = () => {
                   </div>
                   <div>
                     <Label htmlFor="overview-batch">Batch Year</Label>
-                    <Select value={overviewFilters.batch_year} onValueChange={(value) => setOverviewFilters(prev => ({ ...prev, batch_year: value }))}>
+                    <Select 
+                      value={overviewFilters.batch_year} 
+                      onValueChange={(value) => {
+                        setOverviewFilters(prev => ({ 
+                          ...prev, 
+                          batch_year: value,
+                          section: 'all' // Reset section when batch year changes
+                        }));
+                      }}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="All Batch Years" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Batch Years</SelectItem>
-                        {batchYears.map((batch) => (
+                        {filteredBatchYears.map((batch) => (
                           <SelectItem key={batch.id} value={batch.year_range}>
                             {batch.year_range}
                           </SelectItem>
@@ -855,13 +1077,16 @@ const PrincipalDashboard = () => {
                   </div>
                   <div>
                     <Label htmlFor="overview-section">Section</Label>
-                    <Select value={overviewFilters.section} onValueChange={(value) => setOverviewFilters(prev => ({ ...prev, section: value }))}>
+                    <Select 
+                      value={overviewFilters.section} 
+                      onValueChange={(value) => setOverviewFilters(prev => ({ ...prev, section: value }))}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="All Sections" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Sections</SelectItem>
-                        {availableSections.map((section) => (
+                        {filteredSections.map((section) => (
                           <SelectItem key={section} value={section}>Section {section}</SelectItem>
                         ))}
                       </SelectContent>
@@ -880,85 +1105,316 @@ const PrincipalDashboard = () => {
               </CardContent>
             </Card>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card className="card-academic">
-                <CardHeader>
-                  <CardTitle>Performance Distribution</CardTitle>
-                  <CardDescription>Rating categories breakdown</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+            {/* Executive Summary Dashboard */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+              <Card className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20">
+                <CardContent className="pt-6">
                   <div className="flex items-center justify-between">
-                    <span className="text-success">Excellent (8-10)</span>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-32 bg-muted rounded-full h-3">
-                        <div 
-                          className="bg-success h-3 rounded-full" 
-                          style={{ width: `${totalFeedback > 0 ? (excellentRatings / totalFeedback) * 100 : 0}%` }}
-                        />
-                      </div>
-                      <span className="text-sm font-medium w-8">{excellentRatings}</span>
+                    <div>
+                      <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Total Students</p>
+                      <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">
+                        {departmentAnalytics.totalStudents}
+                      </p>
+                    </div>
+                    <div className="p-2 bg-blue-500/10 rounded-full">
+                      <Users className="h-5 w-5 text-blue-600" />
                     </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-warning">Good (6-7)</span>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-32 bg-muted rounded-full h-3">
-                        <div 
-                          className="bg-warning h-3 rounded-full" 
-                          style={{ width: `${totalFeedback > 0 ? (averageRatings / totalFeedback) * 100 : 0}%` }}
-                        />
-                      </div>
-                      <span className="text-sm font-medium w-8">{averageRatings}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-destructive">Needs Improvement (1-5)</span>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-32 bg-muted rounded-full h-3">
-                        <div 
-                          className="bg-destructive h-3 rounded-full" 
-                          style={{ width: `${totalFeedback > 0 ? (poorRatings / totalFeedback) * 100 : 0}%` }}
-                        />
-                      </div>
-                      <span className="text-sm font-medium w-8">{poorRatings}</span>
-                    </div>
-                  </div>
+                  <p className="text-xs text-blue-600/70 mt-1">Active students</p>
                 </CardContent>
               </Card>
 
-              <Card className="card-academic">
-                <CardHeader>
-                  <CardTitle>Section Participation</CardTitle>
-                  <CardDescription>Student response rates by section</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+              <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-900/20 dark:to-green-800/20">
+                <CardContent className="pt-6">
                   <div className="flex items-center justify-between">
-                    <span>Section A</span>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-32 bg-muted rounded-full h-3">
-                        <div 
-                          className="bg-primary h-3 rounded-full" 
-                          style={{ width: `${totalFeedback > 0 ? (sectionA / totalFeedback) * 100 : 0}%` }}
-                        />
-                      </div>
-                      <Badge variant="secondary">{sectionA} responses</Badge>
+                    <div>
+                      <p className="text-sm font-medium text-green-600 dark:text-green-400">Participation Rate</p>
+                      <p className="text-2xl font-bold text-green-900 dark:text-green-100">
+                        {departmentAnalytics.participationRate.toFixed(1)}%
+                      </p>
+                    </div>
+                    <div className="p-2 bg-green-500/10 rounded-full">
+                      <TrendingUp className="h-5 w-5 text-green-600" />
                     </div>
                   </div>
+                  <p className="text-xs text-green-600/70 mt-1">Feedback completion</p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20">
+                <CardContent className="pt-6">
                   <div className="flex items-center justify-between">
-                    <span>Section B</span>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-32 bg-muted rounded-full h-3">
-                        <div 
-                          className="bg-accent h-3 rounded-full" 
-                          style={{ width: `${totalFeedback > 0 ? (sectionB / totalFeedback) * 100 : 0}%` }}
-                        />
-                      </div>
-                      <Badge variant="secondary">{sectionB} responses</Badge>
+                    <div>
+                      <p className="text-sm font-medium text-purple-600 dark:text-purple-400">Average Rating</p>
+                      <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">
+                        {departmentAnalytics.averageRating.toFixed(1)}/10
+                      </p>
+                    </div>
+                    <div className="p-2 bg-purple-500/10 rounded-full">
+                      <Star className="h-5 w-5 text-purple-600" />
                     </div>
                   </div>
+                  <p className="text-xs text-purple-600/70 mt-1">Overall performance</p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-900/20 dark:to-orange-800/20">
+                <CardContent className="pt-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-orange-600 dark:text-orange-400">Excellence Rate</p>
+                      <p className="text-2xl font-bold text-orange-900 dark:text-orange-100">
+                        {departmentAnalytics.excellenceRate.toFixed(1)}%
+                      </p>
+                    </div>
+                    <div className="p-2 bg-orange-500/10 rounded-full">
+                      <Star className="h-5 w-5 text-orange-600" />
+                    </div>
+                  </div>
+                  <p className="text-xs text-orange-600/70 mt-1">Ratings 8+ out of 10</p>
                 </CardContent>
               </Card>
             </div>
+
+            {/* Enhanced Analytics Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+              {/* Enhanced Performance Distribution */}
+              <Card className="card-academic">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Award className="h-5 w-5" />
+                    Performance Distribution
+                  </CardTitle>
+                  <CardDescription>Rating categories breakdown with percentages</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {(() => {
+                    const totalRatings = departmentAnalytics.facultyPerformance.reduce((sum, faculty) => sum + faculty.totalRatings, 0);
+                    const excellentCount = departmentAnalytics.facultyPerformance
+                      .filter(faculty => faculty.averageRating >= 8)
+                      .reduce((sum, faculty) => sum + faculty.totalRatings, 0);
+                    const goodCount = departmentAnalytics.facultyPerformance
+                      .filter(faculty => faculty.averageRating >= 6 && faculty.averageRating < 8)
+                      .reduce((sum, faculty) => sum + faculty.totalRatings, 0);
+                    const needsImprovementCount = departmentAnalytics.facultyPerformance
+                      .filter(faculty => faculty.averageRating < 6)
+                      .reduce((sum, faculty) => sum + faculty.totalRatings, 0);
+
+                    return (
+                      <>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                            <span className="text-success font-medium">Excellent (8-10)</span>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <div className="w-32 bg-muted rounded-full h-3">
+                              <div 
+                                className="bg-green-500 h-3 rounded-full transition-all duration-300" 
+                                style={{ width: `${totalRatings > 0 ? (excellentCount / totalRatings) * 100 : 0}%` }}
+                              />
+                            </div>
+                            <span className="text-sm font-medium w-12">{excellentCount}</span>
+                            <span className="text-xs text-muted-foreground">
+                              ({totalRatings > 0 ? ((excellentCount / totalRatings) * 100).toFixed(1) : 0}%)
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                            <span className="text-warning font-medium">Good (6-7)</span>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <div className="w-32 bg-muted rounded-full h-3">
+                              <div 
+                                className="bg-yellow-500 h-3 rounded-full transition-all duration-300" 
+                                style={{ width: `${totalRatings > 0 ? (goodCount / totalRatings) * 100 : 0}%` }}
+                              />
+                            </div>
+                            <span className="text-sm font-medium w-12">{goodCount}</span>
+                            <span className="text-xs text-muted-foreground">
+                              ({totalRatings > 0 ? ((goodCount / totalRatings) * 100).toFixed(1) : 0}%)
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+                            <span className="text-destructive font-medium">Needs Improvement (1-5)</span>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <div className="w-32 bg-muted rounded-full h-3">
+                              <div 
+                                className="bg-red-500 h-3 rounded-full transition-all duration-300" 
+                                style={{ width: `${totalRatings > 0 ? (needsImprovementCount / totalRatings) * 100 : 0}%` }}
+                              />
+                            </div>
+                            <span className="text-sm font-medium w-12">{needsImprovementCount}</span>
+                            <span className="text-xs text-muted-foreground">
+                              ({totalRatings > 0 ? ((needsImprovementCount / totalRatings) * 100).toFixed(1) : 0}%)
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+
+              {/* Enhanced Section Performance */}
+              <Card className="card-academic">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="h-5 w-5" />
+                    Section Performance Matrix
+                  </CardTitle>
+                  <CardDescription>Student response rates and performance by section</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {departmentAnalytics.sectionPerformance.length > 0 ? (
+                    departmentAnalytics.sectionPerformance.map((section, index) => {
+                      const colors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500'];
+                      const color = colors[index % colors.length];
+                      const participationRate = section.participationRate || 0;
+                      
+                      return (
+                        <div key={section.section} className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className={`w-3 h-3 ${color} rounded-full`}></div>
+                              <span className="font-medium">Section {section.section}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge variant={section.averageRating >= 8 ? "default" : section.averageRating >= 6 ? "secondary" : "destructive"}>
+                                {section.averageRating.toFixed(1)}/10
+                              </Badge>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <div className="w-32 bg-muted rounded-full h-3">
+                              <div 
+                                className={`${color} h-3 rounded-full transition-all duration-300`}
+                                style={{ width: `${participationRate}%` }}
+                              />
+                            </div>
+                            <span className="text-sm font-medium">{section.completed} responses</span>
+                            <span className="text-xs text-muted-foreground">
+                              ({participationRate.toFixed(1)}%)
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="text-center py-4 text-muted-foreground">
+                      No section data available
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Faculty Performance Overview */}
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Award className="h-5 w-5" />
+                  Faculty Performance Overview
+                </CardTitle>
+                <CardDescription>Top performers and areas needing attention</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {departmentAnalytics.facultyPerformance.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {departmentAnalytics.facultyPerformance.slice(0, 6).map((faculty, index) => (
+                      <div key={faculty.name} className="p-4 border rounded-lg">
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className="font-medium truncate">{faculty.name}</h4>
+                          <Badge variant={faculty.averageRating >= 8 ? "default" : "secondary"}>
+                            {faculty.averageRating.toFixed(1)}/10
+                          </Badge>
+                        </div>
+                        <div className="text-sm text-muted-foreground mb-2">
+                          {faculty.totalRatings} ratings • {faculty.subjects.length} subject{faculty.subjects.length > 1 ? 's' : ''}
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {faculty.subjects.slice(0, 2).map((subject, idx) => (
+                            <Badge key={idx} variant="outline" className="text-xs">
+                              {subject}
+                            </Badge>
+                          ))}
+                          {faculty.subjects.length > 2 && (
+                            <Badge variant="outline" className="text-xs">
+                              +{faculty.subjects.length - 2} more
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No faculty performance data available
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Subject Performance Breakdown */}
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5" />
+                  Subject Performance Breakdown
+                </CardTitle>
+                <CardDescription>Average ratings and response counts by subject</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {departmentAnalytics.subjectPerformance.length > 0 ? (
+                  <div className="space-y-4">
+                    {departmentAnalytics.subjectPerformance.map((subject, index) => (
+                      <div key={subject.subject} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex-1">
+                          <h4 className="font-medium">{subject.subject}</h4>
+                          <p className="text-sm text-muted-foreground">{subject.totalRatings} responses</p>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <div className="text-right">
+                            <div className="text-2xl font-bold">{subject.averageRating.toFixed(1)}/10</div>
+                            <div className="text-xs text-muted-foreground">Average Rating</div>
+                          </div>
+                          <div className="w-16 h-16 relative">
+                            <svg className="w-16 h-16 transform -rotate-90" viewBox="0 0 36 36">
+                              <path
+                                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                fill="none"
+                                stroke="#e5e7eb"
+                                strokeWidth="2"
+                              />
+                              <path
+                                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                fill="none"
+                                stroke={subject.averageRating >= 8 ? "#10b981" : subject.averageRating >= 6 ? "#f59e0b" : "#ef4444"}
+                                strokeWidth="2"
+                                strokeDasharray={`${(subject.averageRating / 10) * 100}, 100`}
+                              />
+                            </svg>
+                            <div className="absolute inset-0 flex items-center justify-center text-xs font-medium">
+                              {Math.round((subject.averageRating / 10) * 100)}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No subject performance data available
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="students">

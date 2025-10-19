@@ -49,11 +49,11 @@ const ReportViewer = ({ userRole, departments, batchYears, onReportGenerated }: 
   
   // Filter states
   const [filters, setFilters] = useState({
-    department: '',
-    batch_year: '',
-    section: '',
-    report_type: '',
-    generated_by: '',
+    department: 'all',
+    batch_year: 'all',
+    section: 'all',
+    report_type: 'all',
+    generated_by: 'all',
     date_from: '',
     date_to: ''
   });
@@ -89,19 +89,19 @@ const ReportViewer = ({ userRole, departments, batchYears, onReportGenerated }: 
   const applyFilters = () => {
     let filtered = [...reports];
 
-    if (filters.department) {
+    if (filters.department && filters.department !== 'all') {
       filtered = filtered.filter(report => report.department === filters.department);
     }
-    if (filters.batch_year) {
+    if (filters.batch_year && filters.batch_year !== 'all') {
       filtered = filtered.filter(report => report.batch_year === filters.batch_year);
     }
-    if (filters.section) {
+    if (filters.section && filters.section !== 'all') {
       filtered = filtered.filter(report => report.section === filters.section);
     }
-    if (filters.report_type) {
+    if (filters.report_type && filters.report_type !== 'all') {
       filtered = filtered.filter(report => report.report_type === filters.report_type);
     }
-    if (filters.generated_by) {
+    if (filters.generated_by && filters.generated_by !== 'all') {
       filtered = filtered.filter(report => 
         report.generated_by.toLowerCase().includes(filters.generated_by.toLowerCase())
       );
@@ -126,11 +126,11 @@ const ReportViewer = ({ userRole, departments, batchYears, onReportGenerated }: 
 
   const clearFilters = () => {
     setFilters({
-      department: '',
-      batch_year: '',
-      section: '',
-      report_type: '',
-      generated_by: '',
+      department: 'all',
+      batch_year: 'all',
+      section: 'all',
+      report_type: 'all',
+      generated_by: 'all',
       date_from: '',
       date_to: ''
     });
@@ -211,7 +211,7 @@ const ReportViewer = ({ userRole, departments, batchYears, onReportGenerated }: 
                   <SelectValue placeholder="All Departments" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All Departments</SelectItem>
+                  <SelectItem value="all">All Departments</SelectItem>
                   {departments.map((dept) => (
                     <SelectItem key={dept.id} value={dept.code}>
                       {dept.name} ({dept.code})
@@ -228,7 +228,7 @@ const ReportViewer = ({ userRole, departments, batchYears, onReportGenerated }: 
                   <SelectValue placeholder="All Batch Years" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All Batch Years</SelectItem>
+                  <SelectItem value="all">All Batch Years</SelectItem>
                   {batchYears.map((batch) => (
                     <SelectItem key={batch.id} value={batch.year_range}>
                       {batch.year_range}
@@ -245,7 +245,7 @@ const ReportViewer = ({ userRole, departments, batchYears, onReportGenerated }: 
                   <SelectValue placeholder="All Sections" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All Sections</SelectItem>
+                  <SelectItem value="all">All Sections</SelectItem>
                   <SelectItem value="A">Section A</SelectItem>
                   <SelectItem value="B">Section B</SelectItem>
                   <SelectItem value="C">Section C</SelectItem>
@@ -261,7 +261,7 @@ const ReportViewer = ({ userRole, departments, batchYears, onReportGenerated }: 
                   <SelectValue placeholder="All Types" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All Types</SelectItem>
+                  <SelectItem value="all">All Types</SelectItem>
                   <SelectItem value="csv">CSV</SelectItem>
                   <SelectItem value="excel">Excel</SelectItem>
                   <SelectItem value="pdf">PDF</SelectItem>
