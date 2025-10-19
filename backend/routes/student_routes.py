@@ -459,6 +459,45 @@ async def import_students_csv(
             detail="Error importing CSV file"
         )
 
+@router.get("/count", response_model=APIResponse)
+async def get_student_count(
+    department: Optional[str] = None,
+    batch_year: Optional[str] = None,
+    section: Optional[str] = None,
+    admin: Any = Depends(get_current_admin)
+):
+    """Get total count of students with optional filters"""
+    try:
+        filter_dict = {"is_active": True}
+        
+        # For HOD role, ALWAYS enforce their department
+        if admin.role == "hod" and admin.department:
+            hod_dept = admin.department.upper()
+            filter_dict["department"] = hod_dept
+        elif department:
+            filter_dict["department"] = department.upper()
+        
+        if batch_year:
+            filter_dict["batch_year"] = batch_year
+        
+        if section:
+            filter_dict["section"] = section.upper()
+        
+        total_count = await DatabaseOperations.count_documents("students", filter_dict)
+        
+        return APIResponse(
+            success=True,
+            message=f"Student count retrieved successfully",
+            data={"total": total_count}
+        )
+        
+    except Exception as e:
+        logger.error(f"Error getting student count: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error retrieving student count"
+        )
+
 @router.get("/sections/summary", response_model=APIResponse)
 async def get_section_summary(admin: Any = Depends(get_current_admin)):
     """Get summary of students by section"""

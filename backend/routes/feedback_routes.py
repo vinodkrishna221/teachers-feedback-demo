@@ -782,6 +782,8 @@ async def get_feedback_bundles(
                     "id": submission.get('id', ''),
                     "studentName": student_id,
                     "studentSection": submission.get('student_section', 'A'),
+                    "department": submission.get('department', ''),
+                    "batchYear": submission.get('batch_year', ''),
                     "teacherFeedbacks": teacher_feedbacks,
                     "submittedAt": submitted_at_str
                 })
@@ -1073,4 +1075,161 @@ async def download_report(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error downloading report"
+        )
+
+@router.get("/analytics/students-summary", response_model=APIResponse)
+async def get_students_summary(
+    department: Optional[str] = None,
+    batch_year: Optional[str] = None,
+    section: Optional[str] = None,
+    admin: Any = Depends(get_current_admin)
+):
+    """Get students summary with total students and completed submissions"""
+    try:
+        # Build filter criteria for department
+        department_filter = {}
+        
+        # For HOD role, restrict to their department
+        if admin.role == "hod" and admin.department:
+            department_filter["department"] = admin.department.upper()
+        elif department:
+            department_filter["department"] = department.upper()
+        
+        # Build student filter
+        student_filter = {"is_active": True}
+        if department_filter.get("department"):
+            student_filter["department"] = department_filter["department"]
+        if batch_year:
+            student_filter["batch_year"] = batch_year
+        if section:
+            student_filter["section"] = section.upper()
+        
+        # Get total students count
+        total_students = await DatabaseOperations.count_documents("students", student_filter)
+        
+        # Build feedback filter for completed submissions
+        feedback_filter = {}
+        if department_filter.get("department"):
+            feedback_filter["department"] = department_filter["department"]
+        if batch_year:
+            feedback_filter["batch_year"] = batch_year
+        if section:
+            feedback_filter["student_section"] = section.upper()
+        
+        # Get completed submissions count
+        completed_submissions = await DatabaseOperations.count_documents(
+            "feedback_submissions", 
+            feedback_filter
+        )
+        
+        return APIResponse(
+            success=True,
+            message="Students summary retrieved successfully",
+            data={
+                "total_students": total_students,
+                "completed_submissions": completed_submissions,
+                "participation_rate": round((completed_submissions / total_students * 100), 2) if total_students > 0 else 0
+            }
+        )
+        
+    except Exception as e:
+        logger.error(f"Error getting students summary: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error retrieving students summary"
+        )
+
+@router.get("/reports/preview/{report_id}", response_model=APIResponse)
+async def get_report_preview(
+    report_id: str,
+    admin: Any = Depends(get_current_admin)
+):
+    """Get preview data for a report (CSV/Excel as JSON)"""
+    try:
+        # Get report
+        report = await DatabaseOperations.find_one(
+            "generated_reports",
+            {"id": report_id, "is_active": True}
+        )
+        
+        if not report:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Report not found"
+            )
+        
+        # Check access permissions
+        if admin.role == "hod" and admin.department != report["department"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only preview reports for your own department"
+            )
+        
+        # Parse file content based on type
+        import base64
+        import csv
+        import io
+        
+        file_data = report["file_data"]
+        
+        if report["report_type"] == "csv":
+            # Parse CSV content
+            csv_content = file_data.decode('utf-8')
+            csv_reader = csv.DictReader(io.StringIO(csv_content))
+            rows = list(csv_reader)
+            
+            return APIResponse(
+                success=True,
+                message="Report preview retrieved successfully",
+                data={
+                    "report_id": report_id,
+                    "report_name": report["report_name"],
+                    "report_type": report["report_type"],
+                    "preview_data": rows[:100],  # Limit to first 100 rows for preview
+                    "total_rows": len(rows),
+                    "columns": list(rows[0].keys()) if rows else []
+                }
+            )
+        
+        elif report["report_type"] == "excel":
+            # For Excel files, we'll need to parse them
+            # This is a simplified version - in production you might want to use openpyxl
+            try:
+                import pandas as pd
+                df = pd.read_excel(io.BytesIO(file_data))
+                rows = df.to_dict('records')
+                
+                return APIResponse(
+                    success=True,
+                    message="Report preview retrieved successfully",
+                    data={
+                        "report_id": report_id,
+                        "report_name": report["report_name"],
+                        "report_type": report["report_type"],
+                        "preview_data": rows[:100],  # Limit to first 100 rows
+                        "total_rows": len(rows),
+                        "columns": list(df.columns) if not df.empty else []
+                    }
+                )
+            except ImportError:
+                return APIResponse(
+                    success=False,
+                    message="Excel parsing not available",
+                    data={"error": "Excel preview requires pandas library"}
+                )
+        
+        else:
+            return APIResponse(
+                success=False,
+                message="Preview not supported for this file type",
+                data={"error": f"Preview not supported for {report['report_type']} files"}
+            )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting report preview: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error retrieving report preview"
         )

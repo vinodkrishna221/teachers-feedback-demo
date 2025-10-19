@@ -699,17 +699,6 @@ class ApiService {
     return this.handleResponse<ApiResponse>(response);
   }
 
-  async getReportHistory(department?: string) {
-    const url = department 
-      ? `${API_BASE_URL}/feedback/reports/history?department=${encodeURIComponent(department)}`
-      : `${API_BASE_URL}/feedback/reports/history`;
-    
-    const response = await fetch(url, {
-      headers: this.getAuthHeaders()
-    });
-
-    return this.handleResponse<ApiResponse>(response);
-  }
 
   async downloadReport(reportId: string) {
     const response = await fetch(`${API_BASE_URL}/feedback/reports/download/${reportId}`, {
@@ -737,6 +726,89 @@ class ApiService {
     link.click();
     document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
+  }
+
+  // Student Count API
+  async getStudentCount(filters?: {
+    department?: string;
+    batch_year?: string;
+    section?: string;
+  }) {
+    const params = new URLSearchParams();
+    if (filters?.department) params.append('department', filters.department);
+    if (filters?.batch_year) params.append('batch_year', filters.batch_year);
+    if (filters?.section) params.append('section', filters.section);
+    
+    const url = `${API_BASE_URL}/students/count${params.toString() ? `?${params.toString()}` : ''}`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders()
+    });
+
+    return this.handleResponse<ApiResponse>(response);
+  }
+
+  // Students Summary API
+  async getStudentsSummary(filters?: {
+    department?: string;
+    batch_year?: string;
+    section?: string;
+  }) {
+    const params = new URLSearchParams();
+    if (filters?.department) params.append('department', filters.department);
+    if (filters?.batch_year) params.append('batch_year', filters.batch_year);
+    if (filters?.section) params.append('section', filters.section);
+    
+    const url = `${API_BASE_URL}/feedback/analytics/students-summary${params.toString() ? `?${params.toString()}` : ''}`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders()
+    });
+
+    return this.handleResponse<ApiResponse>(response);
+  }
+
+  // Report Preview API
+  async getReportPreview(reportId: string) {
+    const response = await fetch(`${API_BASE_URL}/feedback/reports/preview/${reportId}`, {
+      headers: this.getAuthHeaders()
+    });
+
+    return this.handleResponse<ApiResponse>(response);
+  }
+
+  // Enhanced Report History with filters
+  async getReportHistory(filters?: {
+    department?: string;
+    batch_year?: string;
+    section?: string;
+    report_type?: string;
+    generated_by?: string;
+    date_from?: string;
+    date_to?: string;
+  }) {
+    const params = new URLSearchParams();
+    if (filters?.department) params.append('department', filters.department);
+    if (filters?.batch_year) params.append('batch_year', filters.batch_year);
+    if (filters?.section) params.append('section', filters.section);
+    if (filters?.report_type) params.append('report_type', filters.report_type);
+    if (filters?.generated_by) params.append('generated_by', filters.generated_by);
+    if (filters?.date_from) params.append('date_from', filters.date_from);
+    if (filters?.date_to) params.append('date_to', filters.date_to);
+    
+    const url = `${API_BASE_URL}/feedback/reports/history${params.toString() ? `?${params.toString()}` : ''}`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders()
+    });
+
+    return this.handleResponse<ApiResponse>(response);
+  }
+
+  // Get batch year sections
+  async getBatchYearSections(batchYearId: string) {
+    const response = await fetch(`${API_BASE_URL}/batch-years/${batchYearId}/sections`, {
+      headers: this.getAuthHeaders()
+    });
+
+    return this.handleResponse<ApiResponse>(response);
   }
 
   // Logout

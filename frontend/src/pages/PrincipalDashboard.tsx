@@ -15,19 +15,46 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Pencil, Trash2, Plus, Building, GraduationCap, UserPlus, UserMinus } from "lucide-react";
-import ReportGenerator from "@/components/ReportGenerator";
+import ReportViewer from "@/components/ReportViewer";
 
 const PrincipalDashboard = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [feedbackData, setFeedbackData] = useState<LegacyFeedbackData[]>([]);
   const [bundledFeedback, setBundledFeedback] = useState<BundledFeedback[]>([]);
+  const [filteredBundledFeedback, setFilteredBundledFeedback] = useState<BundledFeedback[]>([]);
   
   // Management state
   const [departments, setDepartments] = useState<Department[]>([]);
   const [batchYears, setBatchYears] = useState<BatchYear[]>([]);
   const [hods, setHODs] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  
+  // New state for enhanced functionality
+  const [studentsSummary, setStudentsSummary] = useState({ total_students: 0, completed_submissions: 0, participation_rate: 0 });
+  const [availableSections, setAvailableSections] = useState<string[]>([]);
+  
+  // Filter states for each tab
+  const [overviewFilters, setOverviewFilters] = useState({
+    department: '',
+    batch_year: '',
+    section: ''
+  });
+  
+  const [studentFilters, setStudentFilters] = useState({
+    department: '',
+    batch_year: '',
+    section: '',
+    rating: '',
+    date_from: '',
+    date_to: ''
+  });
+  
+  // Additional filter states for future implementation
+  // const [subjectFilters, setSubjectFilters] = useState({...});
+  // const [facultyFilters, setFacultyFilters] = useState({...});
+  // const [trendsFilters, setTrendsFilters] = useState({...});
+  // const [reportsFilters, setReportsFilters] = useState({...});
   
   // Form states
   const [newDepartment, setNewDepartment] = useState({ name: '', code: '', hod_id: '' });
@@ -67,6 +94,44 @@ const PrincipalDashboard = () => {
     loadManagementData();
     loadAnalyticsData();
   }, [user, navigate]);
+
+  // Apply student filters
+  useEffect(() => {
+    let filtered = [...bundledFeedback];
+
+    if (studentFilters.department) {
+      filtered = filtered.filter(bundle => bundle.department === studentFilters.department);
+    }
+    if (studentFilters.batch_year) {
+      filtered = filtered.filter(bundle => bundle.batchYear === studentFilters.batch_year);
+    }
+    if (studentFilters.section) {
+      filtered = filtered.filter(bundle => bundle.studentSection === studentFilters.section);
+    }
+    if (studentFilters.rating) {
+      filtered = filtered.filter(bundle => {
+        const avgRating = (bundle.teacherFeedbacks || []).reduce((sum, tf) => sum + tf.overallRating, 0) / (bundle.teacherFeedbacks || []).length;
+        switch (studentFilters.rating) {
+          case 'excellent':
+            return avgRating >= 8;
+          case 'good':
+            return avgRating >= 6 && avgRating < 8;
+          case 'needs-improvement':
+            return avgRating < 6;
+          default:
+            return true;
+        }
+      });
+    }
+    if (studentFilters.date_from) {
+      filtered = filtered.filter(bundle => new Date(bundle.submittedAt) >= new Date(studentFilters.date_from));
+    }
+    if (studentFilters.date_to) {
+      filtered = filtered.filter(bundle => new Date(bundle.submittedAt) <= new Date(studentFilters.date_to));
+    }
+
+    setFilteredBundledFeedback(filtered);
+  }, [bundledFeedback, studentFilters]);
 
   const loadManagementData = async () => {
     try {
@@ -138,9 +203,14 @@ const PrincipalDashboard = () => {
           ? bundledResponse.data.bundles 
           : [];
         setBundledFeedback(bundles);
+        setFilteredBundledFeedback(bundles);
       } else {
         setBundledFeedback([]); // Ensure it's always an array
+        setFilteredBundledFeedback([]);
       }
+      
+      // Load students summary
+      await loadStudentsSummary();
       
     } catch (error) {
       console.error('Error loading analytics data:', error);
@@ -148,10 +218,29 @@ const PrincipalDashboard = () => {
       // Reset to empty arrays on error
       setFeedbackData([]);
       setBundledFeedback([]);
+      setFilteredBundledFeedback([]);
     } finally {
       setIsLoading(false);
     }
   };
+
+  const loadStudentsSummary = async (filters?: { department?: string; batch_year?: string; section?: string }) => {
+    try {
+      const response = await apiService.getStudentsSummary(filters);
+      if (response.success && response.data) {
+        setStudentsSummary(response.data);
+        setTotalStudentsCount(response.data.total_students);
+      }
+    } catch (error) {
+      console.error('Error loading students summary:', error);
+      // Don't show error toast for this as it's not critical
+    }
+  };
+
+  // Initialize available sections
+  useEffect(() => {
+    setAvailableSections(['A', 'B', 'C', 'D']);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -630,7 +719,7 @@ const PrincipalDashboard = () => {
           <div>
             <h1 className="text-xl font-bold text-foreground">Principal Dashboard</h1>
             <p className="text-sm text-muted-foreground">
-              Welcome, {user?.name} | CSE Department Overview
+              Welcome, Dr. Sudhakar | Principal
             </p>
           </div>
           <Button
@@ -665,8 +754,10 @@ const PrincipalDashboard = () => {
               <Package className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-accent">{bundledFeedback.length}</div>
-              <p className="text-xs text-muted-foreground">Completed submissions</p>
+              <div className="text-2xl font-bold text-accent">
+                {studentsSummary.completed_submissions}/{studentsSummary.total_students}
+              </div>
+              <p className="text-xs text-muted-foreground">Students completed/total students</p>
             </CardContent>
           </Card>
 
@@ -723,6 +814,73 @@ const PrincipalDashboard = () => {
           </TabsList>
 
           <TabsContent value="overview">
+            {/* Filter Section */}
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle>Department Overview Filters</CardTitle>
+                <CardDescription>Filter data by department, batch year, and section</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div>
+                    <Label htmlFor="overview-department">Department</Label>
+                    <Select value={overviewFilters.department} onValueChange={(value) => setOverviewFilters(prev => ({ ...prev, department: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Departments" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Departments</SelectItem>
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.code}>
+                            {dept.name} ({dept.code})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="overview-batch">Batch Year</Label>
+                    <Select value={overviewFilters.batch_year} onValueChange={(value) => setOverviewFilters(prev => ({ ...prev, batch_year: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Batch Years" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Batch Years</SelectItem>
+                        {batchYears.map((batch) => (
+                          <SelectItem key={batch.id} value={batch.year_range}>
+                            {batch.year_range}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="overview-section">Section</Label>
+                    <Select value={overviewFilters.section} onValueChange={(value) => setOverviewFilters(prev => ({ ...prev, section: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Sections" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Sections</SelectItem>
+                        {availableSections.map((section) => (
+                          <SelectItem key={section} value={section}>Section {section}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-end">
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setOverviewFilters({ department: '', batch_year: '', section: '' })}
+                      className="w-full"
+                    >
+                      Clear Filters
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card className="card-academic">
                 <CardHeader>
@@ -805,14 +963,111 @@ const PrincipalDashboard = () => {
           </TabsContent>
 
           <TabsContent value="students">
+            {/* Filter Section */}
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle>Student Submissions Filters</CardTitle>
+                <CardDescription>Filter student submissions by department, batch year, section, and rating</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                  <div>
+                    <Label htmlFor="student-department">Department</Label>
+                    <Select value={studentFilters.department} onValueChange={(value) => setStudentFilters(prev => ({ ...prev, department: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Departments" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Departments</SelectItem>
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.code}>
+                            {dept.name} ({dept.code})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="student-batch">Batch Year</Label>
+                    <Select value={studentFilters.batch_year} onValueChange={(value) => setStudentFilters(prev => ({ ...prev, batch_year: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Batch Years" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Batch Years</SelectItem>
+                        {batchYears.map((batch) => (
+                          <SelectItem key={batch.id} value={batch.year_range}>
+                            {batch.year_range}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="student-section">Section</Label>
+                    <Select value={studentFilters.section} onValueChange={(value) => setStudentFilters(prev => ({ ...prev, section: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Sections" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Sections</SelectItem>
+                        {availableSections.map((section) => (
+                          <SelectItem key={section} value={section}>Section {section}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="student-rating">Rating</Label>
+                    <Select value={studentFilters.rating} onValueChange={(value) => setStudentFilters(prev => ({ ...prev, rating: value }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Ratings" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Ratings</SelectItem>
+                        <SelectItem value="excellent">Excellent (≥8)</SelectItem>
+                        <SelectItem value="good">Good (6-7)</SelectItem>
+                        <SelectItem value="needs-improvement">Needs Improvement (&lt;6)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="student-date-from">Date From</Label>
+                    <Input
+                      id="student-date-from"
+                      type="date"
+                      value={studentFilters.date_from}
+                      onChange={(e) => setStudentFilters(prev => ({ ...prev, date_from: e.target.value }))}
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setStudentFilters({ department: '', batch_year: '', section: '', rating: '', date_from: '', date_to: '' })}
+                      className="w-full"
+                    >
+                      Clear Filters
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
             <Card className="card-academic">
               <CardHeader>
                 <CardTitle>Student Feedback Submissions</CardTitle>
                 <CardDescription>Comprehensive 10-question feedback from students</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-6">
-                  {(Array.isArray(bundledFeedback) ? bundledFeedback : []).map((bundle) => (
+                {filteredBundledFeedback.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Package className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground">No student submissions found</p>
+                    <p className="text-sm text-muted-foreground mt-1">Try adjusting your filters</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {(Array.isArray(filteredBundledFeedback) ? filteredBundledFeedback : []).map((bundle) => (
                     <div key={bundle.id} className="border border-border rounded-lg p-6">
                       <div className="flex items-start justify-between mb-4">
                         <div>
@@ -821,6 +1076,10 @@ const PrincipalDashboard = () => {
                             <span>{bundle.studentName}</span>
                           </h4>
                           <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                            <span>{bundle.department || 'N/A'}</span>
+                            <span>•</span>
+                            <span>{bundle.batchYear || 'N/A'}</span>
+                            <span>•</span>
                             <span>Section {bundle.studentSection}</span>
                             <span>•</span>
                             <span>{bundle.teacherFeedbacks.length} teachers evaluated</span>
@@ -876,12 +1135,8 @@ const PrincipalDashboard = () => {
                       </div>
                     </div>
                   ))}
-                  {bundledFeedback.length === 0 && (
-                    <p className="text-muted-foreground text-center py-8">
-                      No student submissions yet
-                    </p>
-                  )}
-                </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -1046,8 +1301,10 @@ const PrincipalDashboard = () => {
 
           {/* Reports Tab */}
           <TabsContent value="reports">
-            <ReportGenerator 
+            <ReportViewer 
               userRole="principal" 
+              departments={departments}
+              batchYears={batchYears}
               onReportGenerated={loadManagementData}
             />
           </TabsContent>

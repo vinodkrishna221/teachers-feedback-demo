@@ -30,6 +30,8 @@ export interface BundledFeedback {
   id: string;
   studentName: string; // e.g., "Anonymous Student 1"
   studentSection: 'A' | 'B' | 'C' | 'D';
+  department?: string;
+  batchYear?: string;
   teacherFeedbacks: IndividualFeedback[];
   submittedAt: string;
 }
