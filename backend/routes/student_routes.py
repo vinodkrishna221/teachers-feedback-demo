@@ -44,29 +44,18 @@ async def get_all_students(
         
         # For HOD role, ALWAYS enforce their department
         if admin.role == "hod" and admin.department:
-            # Handle both department code and name matching
+            # Handle both department code and name matching using $in operator
             hod_dept = admin.department.upper()
             
-            # First try exact match with department code
-            filter_dict["department"] = hod_dept
+            # Get department name from departments collection
+            dept_info = await DatabaseOperations.find_one(
+                "departments", 
+                {"code": hod_dept, "is_active": True}
+            )
+            dept_name = dept_info.get("name", "").upper() if dept_info else ""
             
-            # If no students found, try department name matching
-            # This handles cases where students might have full department names
-            test_count = await DatabaseOperations.count_documents("students", filter_dict)
-            if test_count == 0:
-                # Get department name from departments collection
-                dept_info = await DatabaseOperations.find_one(
-                    "departments", 
-                    {"code": hod_dept, "is_active": True}
-                )
-                if dept_info:
-                    dept_name = dept_info.get("name", "").upper()
-                    # Try matching with department name
-                    filter_dict["department"] = dept_name
-                    test_count = await DatabaseOperations.count_documents("students", filter_dict)
-                    if test_count == 0:
-                        # If still no match, try both code and name
-                        filter_dict["department"] = {"$in": [hod_dept, dept_name]}
+            # Use $in operator to match both department code AND name
+            filter_dict["department"] = {"$in": [hod_dept, dept_name]}
                 
         elif department and admin.role != "hod":  # Only apply query param for non-HOD users
             filter_dict["department"] = department.upper()
@@ -76,8 +65,12 @@ async def get_all_students(
         if batch_year:
             filter_dict["batch_year"] = batch_year
         
+        # Debug logging for filter and counts
+        logger.debug(f"Student filter applied: {filter_dict}")
+        
         # Get total count
         total = await DatabaseOperations.count_documents("students", filter_dict)
+        logger.debug(f"Total students matching filter: {total}")
         
         # Get students with pagination
         skip = PaginationHelper.get_skip(pagination.page, pagination.limit)
@@ -90,6 +83,9 @@ async def get_all_students(
             skip=skip,
             sort=sort_dict
         )
+        
+        # Debug logging for retrieved count
+        logger.debug(f"Retrieved {len(students)} students from database")
         
         # Apply field selection
         if fields:
