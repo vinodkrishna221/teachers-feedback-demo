@@ -41,9 +41,9 @@ export const studentCreateSchema = z.object({
     .min(1, 'Department is required')
     .max(50, 'Department name too long'),
   batch_year: z.string()
-    .min(4, 'Batch year must be at least 4 digits')
-    .max(4, 'Batch year must be at most 4 digits')
-    .regex(/^\d{4}$/, 'Batch year must be a 4-digit number'),
+    .min(9, 'Batch year must be in YYYY-YYYY format')
+    .max(9, 'Batch year must be in YYYY-YYYY format')
+    .regex(/^\d{4}-\d{4}$/, 'Batch year must be in YYYY-YYYY format (e.g., 2024-2028)'),
 });
 
 export const studentUpdateSchema = studentCreateSchema.partial().extend({

@@ -380,7 +380,7 @@ async def import_students_csv(
             df = pd.read_excel(io.BytesIO(content))
         
         # Validate required columns
-        required_columns = ['reg_number', 'name', 'section', 'dob']
+        required_columns = ['reg_number', 'name', 'section', 'dob', 'department', 'batch_year']
         missing_columns = [col for col in required_columns if col not in df.columns]
         
         if missing_columns:
@@ -414,7 +414,7 @@ async def import_students_csv(
                     error_count += 1
                     continue
                 
-                # Create student document
+                # Create student document with all required fields
                 import uuid
                 student_doc = {
                     "id": str(uuid.uuid4()),  # Add UUID id field
@@ -426,8 +426,20 @@ async def import_students_csv(
                     "phone": str(row.get('phone', '')).strip() if pd.notna(row.get('phone')) else None,
                     "year": str(row.get('year', '')).strip() if pd.notna(row.get('year')) else None,
                     "branch": str(row.get('branch', '')).strip() if pd.notna(row.get('branch')) else None,
+                    "department": str(row['department']).strip(),
+                    "batch_year": str(row['batch_year']).strip(),
                     "is_active": True
                 }
+                
+                # Validate using StudentCreate model
+                from models import StudentCreate
+                try:
+                    student_create = StudentCreate(**student_doc)
+                    student_doc = student_create.dict()
+                except Exception as validation_error:
+                    errors.append(f"Row {index+1}: Validation error - {str(validation_error)}")
+                    error_count += 1
+                    continue
                 
                 await DatabaseOperations.insert_one("students", student_doc)
                 success_count += 1

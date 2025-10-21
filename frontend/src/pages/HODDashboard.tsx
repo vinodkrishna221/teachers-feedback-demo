@@ -29,8 +29,8 @@ interface StudentDetails {
   phone?: string;
   year?: string;
   branch?: string;
-  department?: string;
-  batch_year?: string;
+  department: string;
+  batch_year: string;
 }
 
 interface TeacherDetails {
@@ -432,8 +432,14 @@ export default function HODDashboard() {
         
         (results.data || []).forEach((row: any, index: number) => {
           // Validate required fields
-          if (!row.reg_number || !row.name || !row.section || !row.dob) {
-            errors.push(`Row ${index + 1}: Missing required fields`);
+          if (!row.reg_number || !row.name || !row.section || !row.dob || !row.department || !row.batch_year) {
+            errors.push(`Row ${index + 1}: Missing required fields (reg_number, name, section, dob, department, batch_year)`);
+            return;
+          }
+          
+          // Validate batch_year format
+          if (!/^\d{4}-\d{4}$/.test(row.batch_year)) {
+            errors.push(`Row ${index + 1}: Invalid batch_year format. Must be YYYY-YYYY (e.g., 2024-2028)`);
             return;
           }
           
@@ -452,7 +458,9 @@ export default function HODDashboard() {
             section: row.section as 'A' | 'B',
             dob: row.dob,
             email: row.email || '',
-            phone: row.phone || ''
+            phone: row.phone || '',
+            department: row.department,
+            batch_year: row.batch_year
           });
         });
         
@@ -462,9 +470,9 @@ export default function HODDashboard() {
             try {
               // Create a temporary CSV file for backend import
               const csvContent = validStudents.map(student => 
-                `${student.reg_number},${student.name},${student.section},${student.dob},${student.email || ''},${student.phone || ''}`
+                `${student.reg_number},${student.name},${student.section},${student.dob},${student.email || ''},${student.phone || ''},${student.department},${student.batch_year}`
               ).join('\n');
-              const csvHeader = 'reg_number,name,section,dob,email,phone\n';
+              const csvHeader = 'reg_number,name,section,dob,email,phone,department,batch_year\n';
               const fullCsv = csvHeader + csvContent;
               
               const blob = new Blob([fullCsv], { type: 'text/csv' });
@@ -507,8 +515,8 @@ export default function HODDashboard() {
   };
   
   const handleDownloadTemplate = () => {
-    const headers = "reg_number,name,section,dob,email,phone\n";
-    const sampleData = "24G31A0599,John Doe,A,2000-01-01,john@example.com,9876543210\n";
+    const headers = "reg_number,name,section,dob,email,phone,department,batch_year\n";
+    const sampleData = "24G31A0599,John Doe,A,2000-01-01,john@example.com,9876543210,CSE,2024-2028\n";
     
     const blob = new Blob([headers + sampleData], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
