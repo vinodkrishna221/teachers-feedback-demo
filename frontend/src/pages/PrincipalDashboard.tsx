@@ -480,7 +480,8 @@ const PrincipalDashboard = () => {
   useEffect(() => {
     // Filter sections based on selected batch year
     if (overviewFilters.batch_year !== 'all') {
-      const selectedBatch = filteredBatchYears.find(batch => 
+      // Find the batch year from all batch years, not just filtered ones
+      const selectedBatch = batchYears.find(batch => 
         batch.year_range === overviewFilters.batch_year
       );
       if (selectedBatch && selectedBatch.sections) {
@@ -498,7 +499,7 @@ const PrincipalDashboard = () => {
     } else {
       setFilteredSections(['A', 'B', 'C', 'D']);
     }
-  }, [overviewFilters.batch_year, filteredBatchYears]);
+  }, [overviewFilters.batch_year, batchYears]);
 
   // Load analytics when filters change
   useEffect(() => {

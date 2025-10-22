@@ -998,7 +998,7 @@ async def get_report_history(
         reports = await DatabaseOperations.find_many(
             "generated_reports",
             filter_dict,
-            sort=[("created_at", -1)],
+            sort={"created_at": -1},
             limit=50
         )
         
