@@ -280,7 +280,7 @@ db.createCollection('feedback_drafts', {
       required: ['student_id', 'student_section', 'semester', 'academic_year', 'faculty_feedbacks', 'draft_saved_at'],
       properties: {
         student_id: { bsonType: 'string' },
-        student_section: { bsonType: 'string', enum: ['A', 'B'] },
+        student_section: { bsonType: 'string', enum: ['A', 'B', 'C'] },
         semester: { bsonType: 'string' },
         academic_year: { bsonType: 'string' },
         faculty_feedbacks: {

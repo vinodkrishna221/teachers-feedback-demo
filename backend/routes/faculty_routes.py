@@ -374,8 +374,8 @@ async def import_faculty_csv(
                 sections_raw = [s.strip().upper() for s in str(row['sections']).split(',')]
                 sections = []
                 for section in sections_raw:
-                    if section not in ['A', 'B']:
-                        errors.append(f"Row {index+1}: Invalid section '{section}'. Must be A or B")
+                    if section not in ['A', 'B', 'C']:
+                        errors.append(f"Row {index+1}: Invalid section '{section}'. Must be A, B, or C")
                         error_count += 1
                         continue
                     sections.append(section)

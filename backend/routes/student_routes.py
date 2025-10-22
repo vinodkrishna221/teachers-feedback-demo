@@ -396,8 +396,8 @@ async def import_students_csv(
             try:
                 # Validate section
                 section = str(row['section']).strip().upper()
-                if section not in ['A', 'B']:
-                    errors.append(f"Row {index+1}: Invalid section '{section}'. Must be A or B")
+                if section not in ['A', 'B', 'C']:
+                    errors.append(f"Row {index+1}: Invalid section '{section}'. Must be A, B, or C")
                     error_count += 1
                     continue
                 
@@ -524,16 +524,22 @@ async def get_section_summary(admin: Any = Depends(get_current_admin)):
             "students",
             {"section": "B", "is_active": True}
         )
+        section_c_count = await DatabaseOperations.count_documents(
+            "students",
+            {"section": "C", "is_active": True}
+        )
         
-        total_students = section_a_count + section_b_count
+        total_students = section_a_count + section_b_count + section_c_count
         
         summary = {
             "total_students": total_students,
             "section_a": section_a_count,
             "section_b": section_b_count,
+            "section_c": section_c_count,
             "sections": [
                 {"section": "A", "count": section_a_count},
-                {"section": "B", "count": section_b_count}
+                {"section": "B", "count": section_b_count},
+                {"section": "C", "count": section_c_count}
             ]
         }
         

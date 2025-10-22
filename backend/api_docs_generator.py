@@ -306,7 +306,7 @@ class APIDocsGenerator:
                     "id": {"type": "string", "example": "student_001"},
                     "reg_number": {"type": "string", "example": "2024001"},
                     "name": {"type": "string", "example": "John Doe"},
-                    "section": {"type": "string", "enum": ["A", "B"], "example": "A"},
+                    "section": {"type": "string", "enum": ["A", "B", "C"], "example": "A"},
                     "dob": {"type": "string", "format": "date", "example": "2000-01-15"},
                     "email": {"type": "string", "format": "email", "example": "john.doe@college.edu"},
                     "phone": {"type": "string", "example": "+91-9876543210"},
@@ -327,7 +327,7 @@ class APIDocsGenerator:
                     "phone": {"type": "string", "example": "+91-9876543211"},
                     "department": {"type": "string", "example": "CSE"},
                     "subjects": {"type": "array", "items": {"type": "string"}, "example": ["Data Structures", "Algorithms"]},
-                    "sections": {"type": "array", "items": {"type": "string"}, "example": ["A", "B"]},
+                    "sections": {"type": "array", "items": {"type": "string"}, "example": ["A", "B", "C"]},
                     "is_active": {"type": "boolean", "example": True},
                     "created_at": {"type": "string", "format": "date-time"},
                     "updated_at": {"type": "string", "format": "date-time"}
@@ -338,7 +338,7 @@ class APIDocsGenerator:
                 "type": "object",
                 "properties": {
                     "id": {"type": "string", "example": "feedback_001"},
-                    "student_section": {"type": "string", "enum": ["A", "B"], "example": "A"},
+                    "student_section": {"type": "string", "enum": ["A", "B", "C"], "example": "A"},
                     "semester": {"type": "string", "example": "S1"},
                     "academic_year": {"type": "string", "example": "2024-25"},
                     "faculty_feedbacks": {"type": "array", "items": {"$ref": "#/components/schemas/IndividualFeedback"}},

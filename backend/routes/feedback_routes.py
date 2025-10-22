@@ -371,10 +371,10 @@ async def get_section_feedback_analytics(
 ):
     """Get feedback analytics for a specific section"""
     try:
-        if section.upper() not in ['A', 'B']:
+        if section.upper() not in ['A', 'B', 'C']:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Section must be A or B"
+                detail="Section must be A, B, or C"
             )
         
         section = section.upper()
@@ -486,7 +486,7 @@ async def get_dashboard_analytics(
         
         # Get section-wise analytics
         section_analytics = []
-        for section in ['A', 'B']:
+        for section in ['A', 'B', 'C']:
             # Build match conditions for section and department
             match_conditions = {"student_section": section}
             if department_filter.get("department"):

@@ -125,7 +125,7 @@ async def populate_sample_faculty():
             "faculty_id": "CSE001",
             "name": "Dr. Rajesh Kumar",
             "subjects": ["Data Structures", "Algorithms"],
-            "sections": ["A", "B"],
+            "sections": ["A", "B", "C"],
             "email": "rajesh.k@college.edu",
             "phone": "9876543101",
             "department": "Computer Science",
@@ -173,6 +173,16 @@ async def populate_sample_faculty():
         },
         {
             "faculty_id": "CSE006",
+            "name": "Dr. Priya Patel",
+            "subjects": ["Computer Networks", "Web Technologies"],
+            "sections": ["C"],
+            "email": "priya.p@college.edu",
+            "phone": "9876543106",
+            "department": "Computer Science",
+            "designation": "Assistant Professor"
+        },
+        {
+            "faculty_id": "CSE007",
             "name": "Prof. Priya Gupta",
             "subjects": ["Web Technologies"],
             "sections": ["B"],

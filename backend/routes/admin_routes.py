@@ -1113,7 +1113,7 @@ async def add_sections_simple(
             )
         
         # Validate sections
-        valid_sections = ["A", "B", "C", "D"]
+        valid_sections = ["A", "B", "C"]
         for section in sections:
             if section not in valid_sections:
                 raise HTTPException(
