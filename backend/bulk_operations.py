@@ -62,6 +62,14 @@ class BulkOperationsHelper:
                         result.failed += 1
                         continue
                 
+                # Add required fields for students if not present
+                if collection == "students":
+                    if "is_active" not in item:
+                        item["is_active"] = True
+                    if "id" not in item:
+                        import uuid
+                        item["id"] = str(uuid.uuid4())
+                
                 # Create item
                 await DatabaseOperations.insert_one(collection, item)
                 result.successful += 1
