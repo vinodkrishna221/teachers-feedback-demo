@@ -324,6 +324,9 @@ async def import_students(
                 student_doc["reg_number"] = student_doc["reg_number"].upper()
                 student_doc["is_active"] = True
                 
+                # Ensure is_active is preserved after any model validation
+                student_doc["is_active"] = True
+                
                 await DatabaseOperations.insert_one("students", student_doc)
                 success_count += 1
                 
@@ -432,6 +435,9 @@ async def import_students_csv(
                 try:
                     student_create = StudentCreate(**student_doc)
                     student_doc = student_create.dict()
+                    # Preserve required fields that may not be in the model
+                    student_doc["id"] = str(uuid.uuid4()) if "id" not in student_doc else student_doc["id"]
+                    student_doc["is_active"] = True
                 except Exception as validation_error:
                     errors.append(f"Row {index+1}: Validation error - {str(validation_error)}")
                     error_count += 1
