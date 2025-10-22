@@ -202,7 +202,7 @@ const FeedbackForm = () => {
     <div className="min-h-screen bg-gradient-to-br from-primary/5 to-accent/5">
       {/* Header */}
       <header className="bg-card border-b border-border shadow-sm">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="w-full max-w-none px-4 py-4 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-foreground">Feedback Form</h1>
             <p className="text-sm text-muted-foreground">
@@ -221,7 +221,7 @@ const FeedbackForm = () => {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 max-w-4xl">
+      <main className="w-full max-w-none px-4 py-8">
         <Card className="card-academic">
           <CardHeader>
             <CardTitle className="text-2xl text-center">Teacher Feedback</CardTitle>

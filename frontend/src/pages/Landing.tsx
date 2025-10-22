@@ -11,7 +11,7 @@ const Landing = () => {
     <div className="min-h-screen bg-gradient-to-br from-primary/5 to-accent/5">
       {/* Header */}
       <header className="bg-card border-b border-border shadow-sm">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="w-full max-w-none px-4 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <GraduationCap className="h-8 w-8 text-primary" />
             <div>
@@ -32,7 +32,7 @@ const Landing = () => {
           />
         </div>
         
-        <div className="container mx-auto px-4 relative z-10">
+        <div className="w-full max-w-none px-4 relative z-10">
           <div className="text-center mb-16">
             <h2 className="text-5xl font-bold text-foreground mb-6">
               Student Feedback Portal
@@ -44,7 +44,7 @@ const Landing = () => {
           </div>
 
           {/* Login Options */}
-          <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
+          <div className="w-full grid md:grid-cols-2 gap-8">
             {/* Student Login Card */}
             <Card className="card-gradient hover:shadow-lg transition-all duration-300">
               <CardHeader className="text-center">
@@ -98,7 +98,7 @@ const Landing = () => {
           </div>
 
           {/* Features */}
-          <div className="mt-20 grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+          <div className="mt-20 grid md:grid-cols-3 gap-8 w-full">
             <div className="text-center">
               <div className="mx-auto mb-4 p-3 bg-success/10 rounded-full w-fit">
                 <GraduationCap className="h-6 w-6 text-success" />
