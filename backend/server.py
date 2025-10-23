@@ -99,7 +99,7 @@ app = FastAPI(
             "description": "Development server"
         },
         {
-            "url": "https://api.college.edu",
+            "url": "https://teachers-feedback-demo.onrender.com",
             "description": "Production server"
         }
     ],
@@ -205,7 +205,7 @@ if os.environ.get('ENVIRONMENT') == 'production' or os.environ.get('RENDER'):
     cors_origins = ["*"]  # Allow all origins in production
     logger.info("CORS configured for production: allowing all origins")
 else:
-    cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:5173,https://sjcet-feedback-portal.netlify.app').split(',')
+    cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:5173,https://teachers-feedback-demo.netlify.app').split(',')
     cors_origins = [origin.strip() for origin in cors_origins if origin.strip()]
     logger.info(f"CORS configured for development: {cors_origins}")
 

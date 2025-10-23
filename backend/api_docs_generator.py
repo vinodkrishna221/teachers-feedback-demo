@@ -18,7 +18,7 @@ class APIDocsGenerator:
             },
             "servers": [
                 {"url": "http://localhost:8000", "description": "Development"},
-                {"url": "https://api.college.edu", "description": "Production"}
+                {"url": "https://teachers-feedback-demo.onrender.com", "description": "Production"}
             ],
             "paths": {},
             "components": {

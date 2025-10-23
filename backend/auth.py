@@ -299,7 +299,7 @@ class AuthService:
             msg['Subject'] = "Password Reset Request - Student Feedback System"
             
             # Email body
-            reset_url = f"{os.environ.get('FRONTEND_URL', 'http://localhost:3000')}/reset-password?token={token}"
+            reset_url = f"{os.environ.get('FRONTEND_URL', 'https://teachers-feedback-demo.netlify.app')}/reset-password?token={token}"
             body = f"""
             You have requested a password reset for your account.
             
