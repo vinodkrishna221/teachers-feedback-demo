@@ -131,8 +131,9 @@ const AdminLogin = () => {
             <div className="mt-6 p-4 bg-muted/50 rounded-lg">
               <h4 className="text-sm font-medium mb-2">Demo Credentials:</h4>
               <div className="space-y-1 text-xs text-muted-foreground">
-                <div><strong>HOD:</strong> hod_cse / hod@123</div>
                 <div><strong>Principal:</strong> principal / principal@123</div>
+                <div><strong>CSE HOD:</strong> hod_cs / HodCs@123</div>
+                <div><strong>ECE HOD:</strong> hod_ece / HodEce@123</div>
               </div>
             </div>
           </CardContent>
