@@ -15,7 +15,7 @@ const Landing = () => {
           <div className="flex items-center space-x-3">
             <GraduationCap className="h-8 w-8 text-primary" />
             <div>
-              <h1 className="text-xl font-bold text-foreground">CSE Department</h1>
+              <h1 className="text-xl font-bold text-foreground">Student Feedback Portal</h1>
               <p className="text-sm text-muted-foreground">Feedback Portal</p>
             </div>
           </div>
@@ -52,9 +52,6 @@ const Landing = () => {
                   <Users className="h-8 w-8 text-primary" />
                 </div>
                 <CardTitle className="text-2xl">Student Login</CardTitle>
-                <CardDescription className="text-base">
-                  2nd Year CSE Students (Sections A & B)
-                </CardDescription>
               </CardHeader>
               <CardContent className="text-center">
                 <p className="text-muted-foreground mb-6">
